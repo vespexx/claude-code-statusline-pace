@@ -145,6 +145,11 @@ class Plans(unittest.TestCase):
         self.assertEqual(sl.plan_of("beam-free-cloud-opencode-go", ""), "gofree")
         self.assertEqual(sl.plan_of("beam-free", "beam-free"), "gofree")
         self.assertEqual(sl.plan_of("iceman-contributor-free", ""), "gofree")
+        # alibaba (id or label)
+        self.assertEqual(sl.plan_of("qwen4-max-cloud-alibaba", ""), "alibaba")
+        self.assertEqual(sl.plan_of("qwen3.8-max-cloud-alibaba-direct", ""), "alibaba")
+        self.assertEqual(sl.plan_of("", "Qwen4 (Alibaba)"), "alibaba")
+        self.assertEqual(sl.plan_of("", "Qwen (Alibaba, Cloud)"), "alibaba")
 
     def test_short_label(self):
         self.assertEqual(sl.short_label(GO_LABEL), "GLM5.3flash (Go Plus, ≈360M вых.ток/мес)")
@@ -194,6 +199,21 @@ class Plans(unittest.TestCase):
         now = time.time()
         state = {"plans": {"claude": {}}, "subscription": {"5h": {"utilization": 0.2, "reset": now + 60}}}
         self.assertEqual(len(sl.state_windows(state, "claude", now)), 1)
+
+
+class Alibaba(unittest.TestCase):
+    def test_plan_registered_after_zai(self):
+        self.assertEqual(sl.PLAN_DISPLAY["alibaba"], "Alibaba")
+        self.assertEqual(sl.PLAN_ORDER.index("alibaba"), sl.PLAN_ORDER.index("zai") + 1)
+
+    def test_monthly_window_row(self):
+        state = {"plans": {"alibaba": {"1mo": {"utilization": 0.27, "reset": NOW + 20 * 86400}}}}
+        rows = sl.build_rows([], "qwen4-max-cloud-alibaba", "Qwen4 (Alibaba)", "", True, False, None, state, NOW)
+        self.assertEqual(len(rows), 2)  # head + Alibaba
+        plain = [sl.re.sub(r"\x1b\[\d+m", "", r) for r in rows]
+        self.assertTrue(plain[1].startswith("Alibaba"))
+        self.assertIn("1mo pace 27/", plain[1])
+        self.assertIn(sl.BLD + "Alibaba" + sl.RST, rows[1])  # the current plan is bold
 
 
 class BuildRows(unittest.TestCase):
