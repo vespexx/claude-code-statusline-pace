@@ -257,8 +257,8 @@ Without a subscription the script prints line 1 (the model) alone; the sub-agent
 
 Go, Go Free, z.ai, Alibaba, OpenRouter, Gemini (and Fable, when you do not use the usage endpoint) come from a JSON file that
 some other tool keeps fresh. Nothing in this repo fetches them for you: with no such file you get no Go, Go Free, z.ai,
-Alibaba, OpenRouter or Gemini row. The author runs a private exporter (every 5 minutes) that polls the vendors' usage APIs; any tool
-that writes the same shape works. To write it by hand or from a cron job, use the generator (in a clone of this repo, or download it alone):
+Alibaba, OpenRouter or Gemini row. An external exporter can write this file (for example, a job every 5 minutes that polls
+the vendors' usage APIs); any tool that writes the same shape works. To write it by hand or from a cron job, use the generator (in a clone of this repo, or download it alone):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/vespexx/claude-code-statusline-pace/v0.4.3/scripts/make_windows.py -o make_windows.py
@@ -288,9 +288,9 @@ The shape:
 - `status` (optional, any plan) is a short text, at most 40 characters: shown after the plan's windows, or alone when
   the plan has no windows. Green when it is `ok`, else yellow.
 - A window or a plan can be absent. Rows are drawn in the order Claude, Fable, Go, Go Free, z.ai, Alibaba, OpenRouter, Gemini.
-- What a window measures is up to the writer. The author's exporter writes OpenRouter `1d` = free-model requests used
+- What a window measures is up to the writer. An example: OpenRouter `1d` = free-model requests used
   today / the daily request limit (resets 00:00 UTC) and `7d` = USD spent / the key's weekly budget. Gemini's free tier
-  has no usage API, so the author's router writes only a status (`ok`, or `slow <model> till HH:MM` while a Gemini model
+  has no usage API, so a router can write only a status (`ok`, or `slow <model> till HH:MM` while a Gemini model
   answers slowly). The free models of OpenCode Go (`beam-free`) do not use the paid Go allowance but have their own
   limit, also without a usage API: the `Go Free` row carries only a status (`ok`, `blocked <model> till <time>` after a
   429, `slow <model> till <time>`).
@@ -298,9 +298,11 @@ The shape:
   data is used.
 - Claude's windows come from the engine (stdin `rate_limits` for the status line); the file's `plans.claude` (or the
   old router shape `{"subscription": {"5h": ..., "7d": ...}}`) is only the fallback before the first answer.
-- The bold plan (the plan behind the selected model) is found by name: `fable` and `openrouter` first, then `alibaba` and `gemini`,
-  `gofree` (`beam-free`, `iceman-contributor-free`; checked before `go`), `go` (`opencode-go`, label `Go` / `Go Plus`), `zai`, then `claude` (`claude`, `opus`, `sonnet`, `haiku`, label
-  `subscription`).
+- The bold plan (the plan behind the selected model) is found by name, in this order: `fable` (before `claude`),
+  `openrouter` (before `claude`), `alibaba`, `gemini` (after `openrouter`, so a Gemini model through OpenRouter counts as
+  OpenRouter), `gofree` (`beam-free`, `iceman-contributor-free`; checked before `go`), `go` (`opencode-go`, label
+  `Go` / `Go Plus`), `zai` (`zai` in the id, or a label item starting with `z.ai`; before `claude`), then `claude`
+  (`claude`, `opus`, `sonnet`, `haiku`, or label `subscription`). The first match wins.
 
 ## Try it without Claude Code
 
