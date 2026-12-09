@@ -44,7 +44,7 @@ RED, YEL, GRN, RST, BLD, DIM = "\033[31m", "\033[33m", "\033[32m", "\033[0m", "\
 WINDOWS = {"5h": 5 * 3600, "1d": 86400, "7d": 7 * 86400, "1mo": 30 * 86400}
 RATE_KEYS = {"5h": "five_hour", "7d": "seven_day"}
 TIME_FMT = {"5h": "%H:%M", "1d": "%H:%M", "7d": "%a-%H:%M", "1mo": "%d.%m"}
-PLAN_TAGS = {"Go", "Go Plus", "subscription", "free tier", "Fable", "OpenRouter"}
+PLAN_TAGS = {"Go", "Go Plus", "subscription", "free tier", "Fable", "Alibaba", "OpenRouter"}
 STALE_THRESHOLD_S = 21600  # 6 hours
 
 PLAN_DISPLAY = {"claude": "Claude", "fable": "Fable", "go": "Go", "gofree": "Go Free", "zai": "z.ai",

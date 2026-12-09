@@ -7,7 +7,7 @@ import type { Kind, Snap, Win } from '../types'
 // v0.4: the head (model, effort, ctx) on its own line, then one aligned row per plan; a plan's status text;
 // the running sub-agents on the last line.
 // Kind order: 5h, 1d, 7d, 1mo.
-// Plan order: claude, fable, go, gofree, zai, openrouter, gemini. Claude and per-model weekly limits (Fable) also come from
+// Plan order: claude, fable, go, gofree, zai, alibaba, openrouter, gemini. Claude and per-model weekly limits (Fable) also come from
 // the subscription usage endpoint, read with the engine-held credential (the token never reaches the plugin).
 
 const snap = atom({ plugin: 'statusline-pace', key: 'snap' } as const, null, {
@@ -27,7 +27,7 @@ const ENGINE_KINDS: Record<string, Kind> = {
 }
 
 const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const PLAN_TAGS = new Set(['Go', 'Go Plus', 'subscription', 'free tier', 'Fable', 'OpenRouter'])
+const PLAN_TAGS = new Set(['Go', 'Go Plus', 'subscription', 'free tier', 'Fable', 'Alibaba', 'OpenRouter'])
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -69,7 +69,7 @@ export function labelItems(label: string): [string, string[]] {
 }
 
 // Mirrors statusline.py plan_of: takes the whole /model entry string.
-// Returns 'claude', 'fable', 'go', 'gofree', 'zai', 'openrouter', 'gemini', or ''.
+// Returns 'claude', 'fable', 'go', 'gofree', 'zai', 'alibaba', 'openrouter', 'gemini', or ''.
 export function planOf(model: string): Plan | '' {
   const s = model.toLowerCase()
   const [, items] = labelItems(model)
@@ -81,6 +81,9 @@ export function planOf(model: string): Plan | '' {
   // openrouter check before claude
   if (s.includes('openrouter') || itemSet.has('OpenRouter')) {
     return 'openrouter'
+  }
+  if (s.includes('alibaba') || itemSet.has('Alibaba')) {
+    return 'alibaba'
   }
   // gemini after openrouter: a Gemini model through OpenRouter counts as OpenRouter
   if (s.includes('gemini')) {
@@ -120,7 +123,7 @@ function isStateStale(state: unknown, now: number = Date.now()): boolean {
   return now - updated * 1000 > STALE_THRESHOLD_MS
 }
 
-type Plan = 'claude' | 'fable' | 'go' | 'gofree' | 'zai' | 'openrouter' | 'gemini'
+type Plan = 'claude' | 'fable' | 'go' | 'gofree' | 'zai' | 'alibaba' | 'openrouter' | 'gemini'
 
 // Mirrors statusline.py state_plan: plans.<plan> of the state file ({} when
 // absent), `subscription` for the Claude fallback. Stale file (updated > 6h
@@ -199,8 +202,8 @@ export function oneWin(win: Win, now: number): { text: string; color?: string } 
 
 type Part = { text: string; color?: string; dim?: boolean; bold?: boolean }
 
-const PLAN_NAME = { claude: 'Claude', fable: 'Fable', go: 'Go', gofree: 'Go Free', zai: 'z.ai', openrouter: 'OpenRouter', gemini: 'Gemini' } as const
-const PLAN_ORDER = ['claude', 'fable', 'go', 'gofree', 'zai', 'openrouter', 'gemini'] as const
+const PLAN_NAME = { claude: 'Claude', fable: 'Fable', go: 'Go', gofree: 'Go Free', zai: 'z.ai', alibaba: 'Alibaba', openrouter: 'OpenRouter', gemini: 'Gemini' } as const
+const PLAN_ORDER = ['claude', 'fable', 'go', 'gofree', 'zai', 'alibaba', 'openrouter', 'gemini'] as const
 const KIND_ORDER: Kind[] = ['5h', '1d', '7d', '1mo']
 
 // The band as aligned rows of parts. Line 1 is the head (`<model> <effort>

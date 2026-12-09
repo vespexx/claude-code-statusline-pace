@@ -158,6 +158,7 @@ class Plans(unittest.TestCase):
         self.assertEqual(sl.short_label("Opus"), "Opus")
         self.assertEqual(sl.short_label(FABLE_LABEL), "Model (Fable, ≈500M)")
         self.assertEqual(sl.short_label(OPENROUTER_LABEL), "Model (OpenRouter)")
+        self.assertEqual(sl.short_label("Qwen4 Max (Alibaba, ≈100M out.tok/mo)"), "Qwen4 Max (Alibaba, ≈100M out.tok/mo)")
 
     def test_fable_windows_from_state(self):
         out = sl.windows_part(sl.state_windows(STATE, "fable"), NOW)

@@ -4,7 +4,7 @@ Shows how fast you burn your Claude Code subscription limits and **when the plan
 share against the elapsed share of each window (5h, 7d, ...), a run-out ETA, yellow when you are ahead of pace and red when a limit is used up. A last
 line lists the sub-agents running right now and the model each one really answered with.
 
-**Current release: [v0.4.2](https://github.com/vespexx/claude-code-statusline-pace/releases/tag/v0.4.2)** —
+**Current release: [v0.4.3](https://github.com/vespexx/claude-code-statusline-pace/releases/tag/v0.4.3)** —
 [install it as a plugin](#a-plugin-band-above-the-prompt) or [as a status line](#b-status-line-below-the-prompt).
 
 ## Two ways to show it
@@ -58,6 +58,7 @@ Fable                                                                7d pace 40/
 Go         5h pace 14/40% ETA -/16:18                              · 7d pace 100/14% ETA now/Tue-13:18      · 1mo pace 73/13% ETA 06.11/30.11
 Go Free    ok
 z.ai       5h pace 20/30% ETA -/16:48                              · 7d pace 93/59% ETA Wed-20:42/Sat-10:54
+Alibaba                                                                                                       1mo pace 35/30% ETA 26.12/31.12
 OpenRouter                              1d pace 31/42% ETA -/03:18 · 7d pace 30/43% ETA -/Sun-13:18
 Gemini     ok
 agents coder:glm-5.3-flash, explorer:starting x2
@@ -190,7 +191,7 @@ Needs Python 3 (stdlib only). The status line **replaces the status line you hav
 ```
 Install the Claude Code status line statusline-pace. Do these steps in order:
 
-1. Download https://raw.githubusercontent.com/vespexx/claude-code-statusline-pace/v0.4.2/statusline.py to ~/.claude/statusline-pace.py.
+1. Download https://raw.githubusercontent.com/vespexx/claude-code-statusline-pace/v0.4.3/statusline.py to ~/.claude/statusline-pace.py.
 2. Make ~/.claude/statusline-pace.py executable.
 3. If ~/.claude/settings.json exists, copy it to a backup file next to it.
 4. Merge this key into ~/.claude/settings.json. Keep all other keys. Do not replace the file. If the file does not exist, create it with this key only:
@@ -212,7 +213,7 @@ The installer downloads `statusline.py` and installs it to `~/.claude/statusline
 Or download the script manually:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/vespexx/claude-code-statusline-pace/v0.4.2/statusline.py -o ~/.claude/statusline-pace.py
+curl -fsSL https://raw.githubusercontent.com/vespexx/claude-code-statusline-pace/v0.4.3/statusline.py -o ~/.claude/statusline-pace.py
 chmod +x ~/.claude/statusline-pace.py
 ```
 
@@ -260,7 +261,7 @@ Alibaba, OpenRouter or Gemini row. The author runs a private exporter (every 5 m
 that writes the same shape works. To write it by hand or from a cron job, use the generator (in a clone of this repo, or download it alone):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/vespexx/claude-code-statusline-pace/v0.4.2/scripts/make_windows.py -o make_windows.py
+curl -fsSL https://raw.githubusercontent.com/vespexx/claude-code-statusline-pace/v0.4.3/scripts/make_windows.py -o make_windows.py
 python3 make_windows.py --plan go 5h=14%@2026-11-04T18:00 7d=45%@2026-11-09T03:00 \
   --plan gemini status=ok -o ~/.local/state/subscription-quotas/windows.json
 ```
