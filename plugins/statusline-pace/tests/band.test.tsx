@@ -144,6 +144,10 @@ test('shortLabel keeps Fable and OpenRouter tags', () => {
   expect(shortLabel(label)).toBe('Model (Fable, OpenRouter, ≈100M)')
 })
 
+test('shortLabel keeps the Alibaba tag', () => {
+  expect(shortLabel('Qwen4 Max (Alibaba, ≈100M out.tok/mo)')).toBe('Qwen4 Max (Alibaba, ≈100M out.tok/mo)')
+})
+
 test('shortLabel no parentheses returns as-is', () => {
   expect(shortLabel('Opus 5.5')).toBe('Opus 5.5')
 })
@@ -950,6 +954,13 @@ test('planOf: beam-free is gofree, not go', () => {
   expect(planOf('glm-5.3-flash-cloud-opencode-go-direct')).toBe('go')
 })
 
+test('planOf: alibaba in id or label returns alibaba', () => {
+  expect(planOf('qwen4-max-cloud-alibaba')).toBe('alibaba')
+  expect(planOf('qwen3.8-max-cloud-alibaba-direct')).toBe('alibaba')
+  expect(planOf('Qwen4 (Alibaba)')).toBe('alibaba')
+  expect(planOf('Qwen (Alibaba, Cloud)')).toBe('alibaba')
+})
+
 test('bandRows: Go Free status row comes directly after Go, bold for a free model', () => {
   const state = { plans: { go: { '5h': { utilization: 0.14, reset: SEC + 3 * 3600 } }, gofree: { status: 'ok' } } }
   const rows = bandRows({ effort: '', windows: [], ctx: null }, 'beam-free-cloud-opencode-go', NOW_TEST, false, false, state)
@@ -960,19 +971,20 @@ test('bandRows: Go Free status row comes directly after Go, bold for a free mode
   expect(rows[0]!.find(p => p.text === 'Go')!.bold).toBe(false)
 })
 
-test('bandRows: row order is Claude, Fable, Go, Go Free, z.ai, OpenRouter, Gemini', () => {
+test('bandRows: row order is Claude, Fable, Go, Go Free, z.ai, Alibaba, OpenRouter, Gemini', () => {
   const state = {
     plans: {
       fable: { '7d': { utilization: 0.4, reset: SEC + 4 * 86400 } },
       go: { '5h': { utilization: 0.14, reset: SEC + 3 * 3600 } },
       gofree: { status: 'ok' },
       zai: { '5h': { utilization: 0.2, reset: SEC + 2 * 3600 } },
+      alibaba: { '1mo': { utilization: 0.27, reset: SEC + 26 * 86400 } },
       openrouter: { '1d': { utilization: 0.5, reset: SEC + 86400 } },
       gemini: { status: 'ok' },
     },
   }
   const rows = bandRows(claudeSnap, 'claude-opus-5-5', NOW_TEST, false, false, state)
-  expect(rows.map(r => r[0]!.text)).toEqual(['Claude', 'Fable', 'Go', 'Go Free', 'z.ai', 'OpenRouter', 'Gemini'])
+  expect(rows.map(r => r[0]!.text)).toEqual(['Claude', 'Fable', 'Go', 'Go Free', 'z.ai', 'Alibaba', 'OpenRouter', 'Gemini'])
 })
 
 test('bandRows: a Go Free status other than ok is yellow, not green', () => {

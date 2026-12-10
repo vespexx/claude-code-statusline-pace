@@ -236,5 +236,30 @@ export default [
     "colors": {
       "blocked beam-free till Thu-23:00": "yellow"
     }
+  },
+  {
+    "name": "alibaba 1mo window, short label keeps the Alibaba tag",
+    "now_ms": 1800000000000,
+    "engine": [],
+    "state": {
+      "plans": {
+        "alibaba": {
+          "1mo": {
+            "utilization": 0.27,
+            "reset": 1802246400
+          }
+        }
+      }
+    },
+    "model_id": "qwen4-max-cloud-alibaba",
+    "label": "Qwen4 Max (Alibaba, ≈100M out.tok/mo)",
+    "effort": "",
+    "ctx": null,
+    "showModel": true,
+    "showContext": false,
+    "rows": [
+      "Qwen4 Max (Alibaba, ≈100M out.tok/mo)",
+      "Alibaba 1mo pace 27/13% ETA ##.##/##.##"
+    ]
   }
 ]

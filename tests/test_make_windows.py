@@ -39,6 +39,13 @@ class MakeWindows(unittest.TestCase):
         self.assertEqual((code, out), (2, ""))
         self.assertEqual(len(err.strip().splitlines()), 1)
 
+    def test_alibaba_monthly_plan(self):
+        code, out, _ = run("--plan", "alibaba", "1mo=27%@2027-01-15T08:00:00Z")
+        self.assertEqual(code, 0)
+        win = json.loads(out)["plans"]["alibaba"]["1mo"]
+        self.assertAlmostEqual(win["utilization"], 0.27)
+        self.assertEqual(win["reset"], 1800000000.0)
+
     def test_reset_forms(self):
         self.assertEqual(mw.parse_reset("1800000000"), 1800000000.0)
         self.assertEqual(mw.parse_reset("2027-01-15T08:00:00Z"), 1800000000.0)

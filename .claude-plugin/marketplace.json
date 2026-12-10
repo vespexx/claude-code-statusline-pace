@@ -8,7 +8,7 @@
     {
       "name": "statusline-pace",
       "source": "./plugins/statusline-pace",
-      "description": "The subscription pace above the prompt: the model and ctx on line 1, then aligned 5h/1d/7d/1mo rows for Claude, Fable, Go, z.ai, OpenRouter and Gemini."
+      "description": "The subscription pace above the prompt: the model and ctx on line 1, then aligned 5h/1d/7d/1mo rows for Claude, Fable, Go, Go Free, z.ai, Alibaba, OpenRouter and Gemini."
     }
   ],
   "description": "claude-code-statusline-pace: the subscription pace, as a plugin (a band above the prompt) or as a plain status-line command."
