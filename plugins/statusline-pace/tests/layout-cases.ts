@@ -261,5 +261,48 @@ export default [
       "Qwen4 Max (Alibaba, ≈100M out.tok/mo)",
       "Alibaba 1mo pace 27/13% ETA ##.##/##.##"
     ]
+  },
+  {
+    "name": "alibaba token plan and alibaba free model row",
+    "now_ms": 1800000000000,
+    "engine": [],
+    "state": {
+      "plans": {
+        "alibaba-token-plan": {
+          "1mo": {
+            "utilization": 0.35,
+            "reset": 1802246400
+          }
+        },
+        "alibaba-free": {
+          "kimi-k3.1-pro": {
+            "utilization": 0.007,
+            "reset": 1804550400
+          },
+          "qwen3.8-max-0902": {
+            "utilization": 0.42,
+            "reset": 1804550400
+          },
+          "glm-5.3": {
+            "utilization": 0.95,
+            "reset": 1804550400
+          }
+        }
+      }
+    },
+    "model_id": "qwen4-max-cloud-alibaba",
+    "label": "Qwen4 Max (Alibaba, ≈100M out.tok/mo)",
+    "effort": "",
+    "ctx": null,
+    "showModel": true,
+    "showContext": false,
+    "rows": [
+      "Qwen4 Max (Alibaba, ≈100M out.tok/mo)",
+      "Alibaba Token Plan 1mo pace 35/13% ETA ##.##/##.##",
+      "Alibaba free       k3.1pro 1% ##.## · q3.8max 42% ##.## · glm5.3 95% ##.##"
+    ],
+    "colors": {
+      "95%": "yellow"
+    }
   }
 ]

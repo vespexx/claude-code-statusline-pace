@@ -46,6 +46,23 @@ class MakeWindows(unittest.TestCase):
         self.assertAlmostEqual(win["utilization"], 0.27)
         self.assertEqual(win["reset"], 1800000000.0)
 
+    def test_alibaba_token_plan_key(self):
+        code, out, _ = run("--plan", "alibaba-token-plan", "1mo=27%@2027-01-15T08:00:00Z")
+        self.assertEqual(code, 0)
+        win = json.loads(out)["plans"]["alibaba-token-plan"]["1mo"]
+        self.assertAlmostEqual(win["utilization"], 0.27)
+        self.assertEqual(win["reset"], 1800000000.0)
+
+    def test_alibaba_free_model_children(self):
+        code, out, _ = run("--plan", "alibaba-free", "kimi-k3.1-pro=0.7%@2027-01-15T08:00:00Z",
+                           "glm-5.3=42%@2027-01-20T08:00:00Z", "status=ok")
+        self.assertEqual(code, 0)
+        free = json.loads(out)["plans"]["alibaba-free"]
+        self.assertAlmostEqual(free["kimi-k3.1-pro"]["utilization"], 0.007)
+        self.assertEqual(free["kimi-k3.1-pro"]["reset"], 1800000000.0)
+        self.assertAlmostEqual(free["glm-5.3"]["utilization"], 0.42)
+        self.assertEqual(free["status"], "ok")
+
     def test_reset_forms(self):
         self.assertEqual(mw.parse_reset("1800000000"), 1800000000.0)
         self.assertEqual(mw.parse_reset("2027-01-15T08:00:00Z"), 1800000000.0)

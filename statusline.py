@@ -22,9 +22,11 @@ ETA     when the window reaches 100% if the burn so far continues / when the win
 colour  red when the limit is used up (not stale, used >= 100%, `ETA now/...`); yellow off pace: 5h used > max(1.5 x elapsed,
           10%) or > 75%; 1d/7d/1mo used >= 90% OR used > elapsed + 5%; green on pace; no colour on pace in a plan row
           that has a used-up window
-bold    the plan label (Claude/Fable/Go/Go Free/z.ai/Alibaba/OpenRouter/Gemini) of the plan behind the selected model
+bold    the plan label (Claude/Fable/Go/Go Free/z.ai/Alibaba Token Plan/Alibaba free/Alibaba/OpenRouter/Gemini) of the plan behind the selected model
 
-Plans (row order): claude, fable, go, gofree, zai, alibaba, openrouter, gemini.
+Plans (row order): claude, fable, go, gofree, zai, alibaba-token-plan, alibaba-free, alibaba, openrouter, gemini.
+`alibaba` is the legacy key for the Alibaba Token Plan and shows as "Alibaba" when `alibaba-token-plan` is absent.
+The Alibaba free row has one cell per model id: `<short id> <pct>% <DD.MM>` joined by " · ".
 Claude windows from engine `rate_limits` on stdin (5h/7d), fallback to state file `plans.claude` or old `subscription`.
 All other plans only from state file `plans.<plan>`.
 plan_of: 'fable' when id/label contains "fable" (before claude check), 'openrouter' when contains "openrouter" (before claude),
@@ -33,7 +35,9 @@ plan_of: 'fable' when id/label contains "fable" (before claude check), 'openrout
 Go Free (the free models of OpenCode Go) and Gemini have no usage API: their rows carry only a status text.
 Kind order: 5h, 1d, 7d, 1mo. 1d length 86400s, format HH:MM like 5h. Off-pace rule for 1d = long-window rule.
 State file: `{"updated": <epoch>, "plans": {"claude": {...}, "fable": {...}, "go": {...}, "gofree": {...}, "zai": {...},
-"alibaba": {...}, "openrouter": {...}, "gemini": {...}}}`; each plan: `{"5h": {"utilization": 0..1, "reset": <epoch>}, ..., "status": "<text>"}`.
+"alibaba-token-plan": {...}, "alibaba-free": {"<model-id>": {"utilization": 0..1, "reset": <epoch>}, ...}, "alibaba": {...},
+"openrouter": {...}, "gemini": {...}}}`; each plan: `{"5h": {"utilization": 0..1, "reset": <epoch>}, ..., "status": "<text>"}`.
+If both `alibaba-token-plan` and `alibaba` exist, only `alibaba-token-plan` shows. `alibaba-free` has one child per model id.
 A window or plan can be absent. Old router shape `{"subscription": {...}}` still works as Claude fallback.
 Stale file (updated > 6h ago) ignored. NaN filtered, negative clamped.
 Stdlib only, never raises.
@@ -48,8 +52,10 @@ PLAN_TAGS = {"Go", "Go Plus", "subscription", "free tier", "Fable", "Alibaba", "
 STALE_THRESHOLD_S = 21600  # 6 hours
 
 PLAN_DISPLAY = {"claude": "Claude", "fable": "Fable", "go": "Go", "gofree": "Go Free", "zai": "z.ai",
-                "alibaba": "Alibaba", "openrouter": "OpenRouter", "gemini": "Gemini"}
-PLAN_ORDER = ("claude", "fable", "go", "gofree", "zai", "alibaba", "openrouter", "gemini")
+                "alibaba-token-plan": "Alibaba Token Plan", "alibaba-free": "Alibaba free", "alibaba": "Alibaba",
+                "openrouter": "OpenRouter", "gemini": "Gemini"}
+PLAN_ORDER = ("claude", "fable", "go", "gofree", "zai", "alibaba-token-plan", "alibaba-free", "alibaba",
+              "openrouter", "gemini")
 KIND_ORDER = ("5h", "1d", "7d", "1mo")
 WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
@@ -172,6 +178,51 @@ def state_windows(state, plan, now=None):
         if math.isfinite(u) and math.isfinite(r):
             out.append((w, u, r))
     return out
+
+
+def state_free_models(state, plan="alibaba-free", now=None):
+    """The model-keyed children of plans.alibaba-free in file order: [(model_id, utilization, reset)]. Skips `status`
+    and children without numeric utilization/reset. Stale file (updated > 6h ago) is treated as no data."""
+    src = state_plan(state, plan, now)
+    out = []
+    for name, x in src.items():
+        if name == "status" or not isinstance(x, dict):
+            continue
+        u, r = x.get("utilization"), x.get("reset")
+        if isinstance(u, bool) or isinstance(r, bool):
+            continue
+        if not isinstance(u, (int, float)) or not isinstance(r, (int, float)):
+            continue
+        u, r = float(u), float(r)
+        if math.isfinite(u) and math.isfinite(r):
+            out.append((str(name), u, r))
+    return out
+
+
+def short_model_id(model_id):
+    """Short model id for the Alibaba free row: lower-case, drop a trailing dated suffix, replace known prefixes, drop
+    remaining '-' and cut to 10 characters."""
+    s = str(model_id).lower()
+    s = re.sub(r"-\d{4}$", "", s)
+    for prefix, rep in (("qwen", "q"), ("kimi-k", "k"), ("deepseek-v", "ds"), ("glm-", "glm")):
+        if s.startswith(prefix):
+            s = rep + s[len(prefix):]
+            break
+    return s.replace("-", "")[:10]
+
+
+def free_color(util, reset, now):
+    """Colour of an Alibaba free pct: red when exhausted, yellow at >= 90%, else green (the long-window thresholds)."""
+    if exhausted(util, reset, now):
+        return RED
+    return YEL if util >= 0.9 else GRN
+
+
+def free_part(model_id, util, reset, now):
+    """One Alibaba free model cell: `<short id> <pct>% <DD.MM>` with the pct coloured."""
+    pct = int(math.floor(util * 100 + 0.5))
+    col = free_color(util, reset, now)
+    return "%s %s%d%%%s %s" % (short_model_id(model_id), col, pct, RST, fmt("1mo", reset))
 
 
 def label_items(label):
@@ -329,11 +380,20 @@ def build_rows(snap_wins, model_id, label, effort, show_model, show_context, ctx
     """The aligned rows (mirrors the plugin's bandRows). Line 1 is the head (`<model> <effort> ctx N%`), then one row per
     plan, Claude first. Each row: the plan label padded to the longest one, then one column per kind (5h, 1d, 7d, 1mo)
     that any row has, each as wide as its longest cell. A gap of 3 before every column but the first: " · " when the row
-    has this cell and an earlier one, else spaces. The plan's status text goes last. One plan row = no padding. Claude
-    windows come from stdin, else the file; the other plans only from the file."""
+    has this cell and an earlier one, else spaces. The plan's status text goes last. One plan row = no padding.
+    `alibaba-free` is one row after its kind-column row: the padded label, then one cell per model in file order joined
+    by " · ". Claude windows come from stdin, else the file; the other plans only from the file."""
     current = plan_of(model_id, label)
-    plans = [(p, w, st) for p, w, st in ((p, snap_wins if p == "claude" and snap_wins else state_windows(state, p, now),
-                                          state_status(state, p, now)) for p in PLAN_ORDER) if w or st]
+    token_present = bool(state_plan(state, "alibaba-token-plan", now))
+    free_models = state_free_models(state, now=now)
+    plans = []
+    for p in PLAN_ORDER:
+        if p == "alibaba" and token_present:
+            continue
+        wins = snap_wins if p == "claude" and snap_wins else state_windows(state, p, now)
+        st = state_status(state, p, now)
+        if wins or st or (p == "alibaba-free" and free_models):
+            plans.append((p, wins, st))
     ctx = " ctx %d%%" % round(ctx_percent) if show_context and ctx_percent is not None else ""
     short = short_label(label)
     head = short + (" " + effort if effort else "") + ctx if show_model and short else ""
@@ -347,7 +407,14 @@ def build_rows(snap_wins, model_id, label, effort, show_model, show_context, ctx
     rows = [head] if head else []
     for (plan, _, status), c in zip(plans, cells):
         name = PLAN_DISPLAY[plan]
-        row = lead = (BLD + name + RST if plan == current else name) + " " * (label_w - len(name) + 1)
+        is_current = plan == current or (current == "alibaba" and plan in ("alibaba", "alibaba-token-plan"))
+        row = lead = (BLD + name + RST if is_current else name) + " " * (label_w - len(name) + 1)
+        if plan == "alibaba-free" and free_models:
+            row += " · ".join(free_part(mid, u, r, now) for mid, u, r in free_models)
+            if status:
+                row += " · " + (GRN if status == "ok" else YEL) + status + RST
+            rows.append(row)
+            continue
         seen = False
         for ki, k in enumerate(kinds):
             cell = c.get(k, "")

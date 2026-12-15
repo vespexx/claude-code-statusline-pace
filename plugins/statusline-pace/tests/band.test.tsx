@@ -16,6 +16,8 @@ import {
   readAgents,
   setAgentsDir,
   shortLabel,
+  shortModelId,
+  stateFreeModels,
   stateWins,
   winsOf,
 } from '../hooks/register'
@@ -971,20 +973,95 @@ test('bandRows: Go Free status row comes directly after Go, bold for a free mode
   expect(rows[0]!.find(p => p.text === 'Go')!.bold).toBe(false)
 })
 
-test('bandRows: row order is Claude, Fable, Go, Go Free, z.ai, Alibaba, OpenRouter, Gemini', () => {
+test('bandRows: row order is Claude, Fable, Go, Go Free, z.ai, Alibaba Token Plan, Alibaba free, OpenRouter, Gemini', () => {
   const state = {
     plans: {
       fable: { '7d': { utilization: 0.4, reset: SEC + 4 * 86400 } },
       go: { '5h': { utilization: 0.14, reset: SEC + 3 * 3600 } },
       gofree: { status: 'ok' },
       zai: { '5h': { utilization: 0.2, reset: SEC + 2 * 3600 } },
-      alibaba: { '1mo': { utilization: 0.27, reset: SEC + 26 * 86400 } },
+      'alibaba-token-plan': { '1mo': { utilization: 0.27, reset: SEC + 26 * 86400 } },
+      'alibaba-free': { 'glm-5.3': { utilization: 0.42, reset: SEC + 3 * 86400 } },
       openrouter: { '1d': { utilization: 0.5, reset: SEC + 86400 } },
       gemini: { status: 'ok' },
     },
   }
   const rows = bandRows(claudeSnap, 'claude-opus-5-5', NOW_TEST, false, false, state)
-  expect(rows.map(r => r[0]!.text)).toEqual(['Claude', 'Fable', 'Go', 'Go Free', 'z.ai', 'Alibaba', 'OpenRouter', 'Gemini'])
+  expect(rows.map(r => r[0]!.text)).toEqual(['Claude', 'Fable', 'Go', 'Go Free', 'z.ai', 'Alibaba Token Plan', 'Alibaba free', 'OpenRouter', 'Gemini'])
+})
+
+test('shortModelId examples match statusline.py', () => {
+  expect(shortModelId('kimi-k3.1-pro')).toBe('k3.1pro')
+  expect(shortModelId('glm-5.3')).toBe('glm5.3')
+  expect(shortModelId('qwen3.8-2.4t-a95b')).toBe('q3.82.4ta9')
+  expect(shortModelId('qwen3.8-max-0902')).toBe('q3.8max')
+  expect(shortModelId('deepseek-v4.1-flash-1214')).toBe('ds4.1flash')
+  expect(shortModelId('qwen4-35b-a3b')).toBe('q435ba3b')
+})
+
+test('stateFreeModels keeps file order and skips status and bad children', () => {
+  const now = SEC * 1000
+  const state = { plans: { 'alibaba-free': {
+    'kimi-k3.1-pro': { utilization: 0.007, reset: SEC + 86400 },
+    status: 'ok',
+    'bad-no-reset': { utilization: 0.5 },
+    'bad-text': { utilization: '0.5', reset: SEC + 86400 },
+    'glm-5.3': { utilization: 0.42, reset: SEC + 2 * 86400 },
+  } } }
+  expect(stateFreeModels(state, now)).toEqual([
+    ['kimi-k3.1-pro', 0.007, SEC + 86400],
+    ['glm-5.3', 0.42, SEC + 2 * 86400],
+  ])
+})
+
+test('bandRows: alibaba free row text, colours and status', () => {
+  const state = { plans: {
+    'alibaba-token-plan': { '1mo': { utilization: 0.35, reset: SEC + 21 * 86400 } },
+    'alibaba-free': {
+      'kimi-k3.1-pro': { utilization: 0.007, reset: SEC + 86400 },
+      'qwen3.8-max-0902': { utilization: 0.42, reset: SEC + 86400 },
+      'glm-5.3': { utilization: 0.95, reset: SEC + 86400 },
+      status: 'ok',
+    },
+  } }
+  const rows = bandRows({ effort: '', windows: [], ctx: null }, 'qwen4-max-cloud-alibaba', NOW_TEST, false, false, state)
+  expect(rows.length).toBe(2)
+  const free = rows[1]!
+  expect(rowText(free).startsWith('Alibaba free ')).toBe(true)
+  expect(rowText(free)).toContain('k3.1pro 1% ')
+  expect(rowText(free)).toContain(' · q3.8max 42% ')
+  expect(rowText(free)).toContain(' · glm5.3 95% ')
+  expect(rowText(free)).toContain(' · ok')
+  expect(free.find(p => p.text === '1%')!.color).toBe('success')
+  expect(free.find(p => p.text === '42%')!.color).toBe('success')
+  expect(free.find(p => p.text === '95%')!.color).toBe('warning')
+})
+
+test('bandRows: both alibaba keys show only alibaba-token-plan', () => {
+  const state = { plans: {
+    'alibaba-token-plan': { '1mo': { utilization: 0.27, reset: SEC + 26 * 86400 } },
+    alibaba: { '1mo': { utilization: 0.9, reset: SEC + 26 * 86400 } },
+  } }
+  const rows = bandRows({ effort: '', windows: [], ctx: null }, 'qwen4-max-cloud-alibaba', NOW_TEST, false, false, state)
+  expect(rows.length).toBe(1)
+  expect(rowText(rows[0]!)).toContain('Alibaba Token Plan')
+  expect(rowText(rows[0]!)).not.toContain('Alibaba 1mo')
+})
+
+test('bandRows: legacy alibaba key still renders as Alibaba', () => {
+  const state = { plans: { alibaba: { '1mo': { utilization: 0.27, reset: SEC + 26 * 86400 } } } }
+  const rows = bandRows({ effort: '', windows: [], ctx: null }, 'qwen4-max-cloud-alibaba', NOW_TEST, false, false, state)
+  expect(rows.length).toBe(1)
+  expect(rowText(rows[0]!).startsWith('Alibaba ')).toBe(true)
+})
+
+test('bandRows: alibaba free status-only and stale file', () => {
+  const statusOnly = bandRows({ effort: '', windows: [], ctx: null }, 'x', NOW_TEST, false, false,
+    { plans: { 'alibaba-free': { status: 'ok' } } })
+  expect(plain(statusOnly)).toEqual(['Alibaba free ok'])
+  const stale = bandRows({ effort: '', windows: [], ctx: null }, 'x', NOW_TEST, false, false,
+    { updated: SEC - 7 * 3600, plans: { 'alibaba-free': { 'glm-5.3': { utilization: 0.4, reset: SEC + 3600 } } } })
+  expect(stale).toEqual([])
 })
 
 test('bandRows: a Go Free status other than ok is yellow, not green', () => {
