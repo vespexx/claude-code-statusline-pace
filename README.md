@@ -4,7 +4,7 @@ Shows how fast you burn your Claude Code subscription limits and **when the plan
 share against the elapsed share of each window (5h, 7d, ...), a run-out ETA, yellow when you are ahead of pace and red when a limit is used up. A last
 line lists the sub-agents running right now and the model each one really answered with.
 
-**Current release: [v0.4.3](https://github.com/vespexx/claude-code-statusline-pace/releases/tag/v0.4.3)** —
+**Current release: [v0.4.4](https://github.com/vespexx/claude-code-statusline-pace/releases/tag/v0.4.4)** —
 [install it as a plugin](#a-plugin-band-above-the-prompt) or [as a status line](#b-status-line-below-the-prompt).
 
 ## Two ways to show it
@@ -19,7 +19,7 @@ or when you want the rows below the prompt.
 | Needs | a recent Claude Code with plugin mods (tested on 2.1.311) | any Claude Code, Python 3 (stdlib only) |
 | Your existing status line | kept | replaced |
 | Fable row (Max $100 and above) | on by default, the plugin never sees the token | opt-in `PACE_OAUTH=1`, the script reads the token itself |
-| Other plans (Go, Go Free, z.ai, Alibaba, OpenRouter, Gemini) | option `stateFile` | env `PACE_STATE_FILE` |
+| Other plans (Go, Go Free, z.ai, Alibaba Token Plan, Alibaba free, OpenRouter, Gemini) | option `stateFile` | env `PACE_STATE_FILE` |
 
 The text blocks under the pictures are the same examples rendered at another moment, so their clock times differ from
 the pictures.
@@ -40,7 +40,7 @@ A: no setup after install. B: add `PACE_OAUTH=1` to the command for the Fable ro
 without it B shows the Claude row only. On Pro (no Fable limit) both show the Claude row only. One plan row is never
 padded.
 
-**Several subscriptions** (Claude, Fable, OpenCode Go, Go Free, z.ai, Alibaba, OpenRouter, Gemini) from a [windows file](#windows-file-for-other-plans),
+**Several subscriptions** (Claude, Fable, OpenCode Go, Go Free, z.ai, Alibaba Token Plan, Alibaba free, OpenRouter, Gemini) from a [windows file](#windows-file-for-other-plans),
 with three sub-agents running:
 
 | A. Plugin |
@@ -53,19 +53,22 @@ with three sub-agents running:
 
 ```
 GLM5.3flash (Go Plus) medium ctx 42%
-Claude     5h pace 38/60% ETA -/15:18                              · 7d pace 19/17% ETA Mon-16:05/Tue-08:30
-Fable                                                                7d pace 40/43% ETA -/Sun-13:18
-Go         5h pace 14/40% ETA -/16:18                              · 7d pace 100/14% ETA now/Tue-13:18      · 1mo pace 73/13% ETA 06.11/30.11
-Go Free    ok
-z.ai       5h pace 20/30% ETA -/16:48                              · 7d pace 93/59% ETA Wed-20:42/Sat-10:54
-Alibaba                                                                                                       1mo pace 35/30% ETA 26.12/31.12
-OpenRouter                              1d pace 31/42% ETA -/03:18 · 7d pace 30/43% ETA -/Sun-13:18
-Gemini     ok
+Claude             5h pace 38/60% ETA -/03:19                              · 7d pace 19/17% ETA Mon-04:06/Mon-20:31
+Fable                                                                        7d pace 40/43% ETA -/Sun-01:19
+Go                 5h pace 14/40% ETA -/04:19                              · 7d pace 100/14% ETA now/Tue-01:19      · 1mo pace 73/13% ETA 17.12/11.01
+Go Free            ok
+z.ai               5h pace 20/30% ETA -/04:49                              · 7d pace 93/59% ETA Wed-08:44/Fri-22:55
+Alibaba Token Plan                                                                                                    1mo pace 35/30% ETA 01.01/06.01
+Alibaba free       k3.1pro 1% 28.12 · q3.8max 42% 28.12 · glm5.3 95% 28.12
+OpenRouter                                      1d pace 31/42% ETA -/15:19 · 7d pace 30/43% ETA -/Sun-01:19
+Gemini             ok
 agents coder:glm-5.3-flash, explorer:starting x2
 ```
 
 `Go Free` and `Gemini` have no percentages: free models have no usage API, so those rows show only a status. Here the
-paid Go limit is used up (red `ETA now`) while the free Go models are still usable (`Go Free ok`).
+paid Go limit is used up (red `ETA now`) while the free Go models are still usable (`Go Free ok`). **`Alibaba free`**
+is model-keyed: each cell is one free model (`<short id> <pct>% <DD.MM>`), with its own quota and expiry date, and no
+pace or ETA because the window length is unknown.
 
 The pictures are generated, not screen captures: the rows are the real output of `statusline.py` for
 `examples/max-100.*` and `examples/all-plans.*`; the frame around them (a chat line, the prompt box) is a mock of the
@@ -78,7 +81,7 @@ Claude Code screen, and the times are relative to the moment of the run. The plu
 | Part | Meaning |
 | --- | --- |
 | `Opus 5.5 high ctx 12%` | line 1: the selected model, effort level, and context fill |
-| `Claude` / `Fable` / `Go` / `Go Free` / `z.ai` / `Alibaba` / `OpenRouter` / `Gemini` | one row per plan, Claude first; **bold** = the plan behind the selected model |
+| `Claude` / `Fable` / `Go` / `Go Free` / `z.ai` / `Alibaba Token Plan` / `Alibaba free` / `Alibaba` / `OpenRouter` / `Gemini` | one row per plan, Claude first; **bold** = the plan behind the selected model |
 | `5h` / `1d` / `7d` / `1mo` | the rate-limit window (column order fixed) |
 | `pace 38/60%` | used share of the limit / elapsed share of the window |
 | `ETA 15:20/16:40` | when the limit hits 100% at the current burn / when the window resets |
@@ -191,7 +194,7 @@ Needs Python 3 (stdlib only). The status line **replaces the status line you hav
 ```
 Install the Claude Code status line statusline-pace. Do these steps in order:
 
-1. Download https://raw.githubusercontent.com/vespexx/claude-code-statusline-pace/v0.4.3/statusline.py to ~/.claude/statusline-pace.py.
+1. Download https://raw.githubusercontent.com/vespexx/claude-code-statusline-pace/v0.4.4/statusline.py to ~/.claude/statusline-pace.py.
 2. Make ~/.claude/statusline-pace.py executable.
 3. If ~/.claude/settings.json exists, copy it to a backup file next to it.
 4. Merge this key into ~/.claude/settings.json. Keep all other keys. Do not replace the file. If the file does not exist, create it with this key only:
@@ -213,7 +216,7 @@ The installer downloads `statusline.py` and installs it to `~/.claude/statusline
 Or download the script manually:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/vespexx/claude-code-statusline-pace/v0.4.3/statusline.py -o ~/.claude/statusline-pace.py
+curl -fsSL https://raw.githubusercontent.com/vespexx/claude-code-statusline-pace/v0.4.4/statusline.py -o ~/.claude/statusline-pace.py
 chmod +x ~/.claude/statusline-pace.py
 ```
 
@@ -255,13 +258,13 @@ Without a subscription the script prints line 1 (the model) alone; the sub-agent
 
 ## Windows file for other plans
 
-Go, Go Free, z.ai, Alibaba, OpenRouter, Gemini (and Fable, when you do not use the usage endpoint) come from a JSON file that
-some other tool keeps fresh. Nothing in this repo fetches them for you: with no such file you get no Go, Go Free, z.ai,
-Alibaba, OpenRouter or Gemini row. An external exporter can write this file (for example, a job every 5 minutes that polls
+Go, Go Free, z.ai, Alibaba Token Plan, Alibaba free, OpenRouter, Gemini (and Fable, when you do not use the usage
+endpoint) come from a JSON file that some other tool keeps fresh. Nothing in this repo fetches them for you: with no
+such file you get no Go, Go Free, z.ai, Alibaba, OpenRouter or Gemini row. An external exporter can write this file (for example, a job every 5 minutes that polls
 the vendors' usage APIs); any tool that writes the same shape works. To write it by hand or from a cron job, use the generator (in a clone of this repo, or download it alone):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/vespexx/claude-code-statusline-pace/v0.4.3/scripts/make_windows.py -o make_windows.py
+curl -fsSL https://raw.githubusercontent.com/vespexx/claude-code-statusline-pace/v0.4.4/scripts/make_windows.py -o make_windows.py
 python3 make_windows.py --plan go 5h=14%@2026-11-04T18:00 7d=45%@2026-11-09T03:00 \
   --plan gemini status=ok -o ~/.local/state/subscription-quotas/windows.json
 ```
@@ -277,7 +280,8 @@ The shape:
     "go": {"5h": {}, "7d": {}, "1mo": {}},
     "gofree": {"status": "ok"},
     "zai": {"5h": {}, "7d": {}},
-    "alibaba": {"1mo": {}},
+    "alibaba-token-plan": {"1mo": {}},
+    "alibaba-free": {"<model-id>": {"utilization": 0.007, "reset": 1804550400}},
     "openrouter": {"1d": {}, "7d": {}},
     "gemini": {"status": "ok"}
   }
@@ -287,7 +291,22 @@ The shape:
 - `utilization` is a 0..1 fraction (0.38 = 38% used); `reset` is epoch seconds when the window rolls over.
 - `status` (optional, any plan) is a short text, at most 40 characters: shown after the plan's windows, or alone when
   the plan has no windows. Green when it is `ok`, else yellow.
-- A window or a plan can be absent. Rows are drawn in the order Claude, Fable, Go, Go Free, z.ai, Alibaba, OpenRouter, Gemini.
+- A window or a plan can be absent. Rows are drawn in the order Claude, Fable, Go, Go Free, z.ai, Alibaba Token
+  Plan, Alibaba free, Alibaba, OpenRouter, Gemini.
+- **Alibaba Token Plan keys:** the current key is `alibaba-token-plan` (label `Alibaba Token Plan`, a `1mo` window).
+  The legacy key `alibaba` (label `Alibaba`) still works. If both exist, only `alibaba-token-plan` is shown.
+- **`alibaba-free` is model-keyed:** each child key is a model id, not a window kind. Each child has `utilization`
+  (0..1) and `reset` (epoch seconds, its expiry date). The row has one cell per model in file order:
+  `<short id> <pct>% <DD.MM>`, joined by ` · `; `pct` is `round(utilization * 100)`, coloured green/yellow/red
+  (≥ 90% yellow, ≥ 100% red). A 100%-used cell stays red after its expiry date: an expired free bucket is gone, not
+  renewed. There is no pace or ETA because the window length is unknown. Children without numeric
+  `utilization` and `reset`, and a child named `status`, are skipped; the plan's own `status` still works (a plan with
+  only `{"status": "..."}` gets a row like the other status-only plans). The short id is lower-case, drops a trailing
+  dated suffix `-NNNN`, replaces the prefixes `qwen` → `q`, `kimi-k` → `k`, `deepseek-v` → `ds`, `glm-` → `glm`,
+  removes the remaining `-` and cuts the result to 12 characters (`qwen3.8-2.4t-a95b` → `q3.82.4ta95b`).
+  The numbers come from the provider console; a model can still refuse a request (for example HTTP 403 for a drained
+  quota) while the console shows quota left.
+  Install order: the exporter that writes `alibaba-token-plan` needs this version; an older renderer ignores the new key.
 - What a window measures is up to the writer. An example: OpenRouter `1d` = free-model requests used
   today / the daily request limit (resets 00:00 UTC) and `7d` = USD spent / the key's weekly budget. Gemini's free tier
   has no usage API, so a router can write only a status (`ok`, or `slow <model> till HH:MM` while a Gemini model
@@ -299,7 +318,8 @@ The shape:
 - Claude's windows come from the engine (stdin `rate_limits` for the status line); the file's `plans.claude` (or the
   old router shape `{"subscription": {"5h": ..., "7d": ...}}`) is only the fallback before the first answer.
 - The bold plan (the plan behind the selected model) is found by name, in this order: `fable` (before `claude`),
-  `openrouter` (before `claude`), `alibaba`, `gemini` (after `openrouter`, so a Gemini model through OpenRouter counts as
+  `openrouter` (before `claude`), `alibaba-free` (id contains `alibaba-payg` or `alibaba-free`, before `alibaba`),
+  `alibaba` (bold on the `Alibaba Token Plan` or legacy `Alibaba` row), `gemini` (after `openrouter`, so a Gemini model through OpenRouter counts as
   OpenRouter), `gofree` (`beam-free`, `iceman-contributor-free`; checked before `go`), `go` (`opencode-go`, label
   `Go` / `Go Plus`), `zai` (`zai` in the id, or a label item starting with `z.ai`; before `claude`), then `claude`
   (`claude`, `opus`, `sonnet`, `haiku`, or label `subscription`). The first match wins.

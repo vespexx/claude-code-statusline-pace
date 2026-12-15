@@ -3,15 +3,17 @@
 
 Usage:
   make_windows.py --plan go 5h=14%@2026-11-04T18:00 7d=45%@2026-11-09T03:00 --plan gemini status=ok -o PATH
+  make_windows.py --plan alibaba-free glm-5.3=0.7%@2027-01-15T08:00:00Z -o PATH
 
 Each --plan NAME takes items KIND=VALUE@RESET (KIND: 5h, 1d, 7d, 1mo; VALUE: `14%` or `0.14`; RESET: ISO-8601, naive
-= local time, or epoch seconds) and `status=TEXT`. Output: {"updated": <now s>, "plans": {...}}. No -o or `-o -` = stdout.
+= local time, or epoch seconds) and `status=TEXT`. For `--plan alibaba-free` the item name is a model id instead of a
+kind. Output: {"updated": <now s>, "plans": {...}}. No -o or `-o -` = stdout.
 A bad input gives exit code 2 and a one-line message. Stdlib only.
 """
 import argparse, datetime, json, math, os, sys, time
 
 KINDS = ("5h", "1d", "7d", "1mo")
-PLANS = ("claude", "fable", "go", "gofree", "zai", "alibaba", "openrouter", "gemini")
+PLANS = ("claude", "fable", "go", "gofree", "zai", "alibaba-token-plan", "alibaba-free", "alibaba", "openrouter", "gemini")
 
 
 class BadInput(Exception):
@@ -42,14 +44,16 @@ def parse_reset(text):
         raise BadInput("bad reset %r (use ISO-8601 or epoch seconds)" % text)
 
 
-def parse_item(item):
+def parse_item(item, plan=None):
     key, sep, rest = item.partition("=")
     if not sep:
         raise BadInput("bad item %r (use KIND=VALUE@RESET or status=TEXT)" % item)
     if key == "status":
         return key, rest
-    if key not in KINDS:
+    if plan != "alibaba-free" and key not in KINDS:
         raise BadInput("unknown kind %r (use %s)" % (key, ", ".join(KINDS)))
+    if key == "":
+        raise BadInput("bad item %r (empty model id)" % item)
     value, at, reset = rest.partition("@")
     if not at:
         raise BadInput("item %r has no @RESET" % item)
@@ -63,7 +67,7 @@ def build(groups, now):
             raise BadInput("unknown plan %r (use %s)" % (name, ", ".join(PLANS)))
         if not items:
             raise BadInput("plan %r has no items" % name)
-        plans[name] = dict(parse_item(i) for i in items)
+        plans[name] = dict(parse_item(i, name) for i in items)
     if not plans:
         raise BadInput("no --plan given")
     return {"updated": int(now), "plans": plans}

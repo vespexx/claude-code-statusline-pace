@@ -150,6 +150,10 @@ class Plans(unittest.TestCase):
         self.assertEqual(sl.plan_of("qwen3.8-max-cloud-alibaba-direct", ""), "alibaba")
         self.assertEqual(sl.plan_of("", "Qwen4 (Alibaba)"), "alibaba")
         self.assertEqual(sl.plan_of("", "Qwen (Alibaba, Cloud)"), "alibaba")
+        # alibaba free models (checked before the generic alibaba rule)
+        self.assertEqual(sl.plan_of("qwen4-35b-a3b-cloud-alibaba-payg", ""), "alibaba-free")
+        self.assertEqual(sl.plan_of("qwen4-35b-a3b-cloud-alibaba-free", ""), "alibaba-free")
+        self.assertEqual(sl.plan_of("kimi-k3.1-pro-cloud-alibaba-free", "Kimi (Alibaba)"), "alibaba-free")
 
     def test_short_label(self):
         self.assertEqual(sl.short_label(GO_LABEL), "GLM5.3flash (Go Plus, ≈360M вых.ток/мес)")
@@ -204,17 +208,144 @@ class Plans(unittest.TestCase):
 
 class Alibaba(unittest.TestCase):
     def test_plan_registered_after_zai(self):
+        self.assertEqual(sl.PLAN_DISPLAY["alibaba-token-plan"], "Alibaba Token Plan")
+        self.assertEqual(sl.PLAN_DISPLAY["alibaba-free"], "Alibaba free")
         self.assertEqual(sl.PLAN_DISPLAY["alibaba"], "Alibaba")
-        self.assertEqual(sl.PLAN_ORDER.index("alibaba"), sl.PLAN_ORDER.index("zai") + 1)
+        self.assertEqual(sl.PLAN_ORDER.index("alibaba-token-plan"), sl.PLAN_ORDER.index("zai") + 1)
+        self.assertEqual(sl.PLAN_ORDER.index("alibaba-free"), sl.PLAN_ORDER.index("alibaba-token-plan") + 1)
 
     def test_monthly_window_row(self):
         state = {"plans": {"alibaba": {"1mo": {"utilization": 0.27, "reset": NOW + 20 * 86400}}}}
         rows = sl.build_rows([], "qwen4-max-cloud-alibaba", "Qwen4 (Alibaba)", "", True, False, None, state, NOW)
         self.assertEqual(len(rows), 2)  # head + Alibaba
         plain = [sl.re.sub(r"\x1b\[\d+m", "", r) for r in rows]
-        self.assertTrue(plain[1].startswith("Alibaba"))
+        self.assertTrue(plain[1].startswith("Alibaba "))
         self.assertIn("1mo pace 27/", plain[1])
         self.assertIn(sl.BLD + "Alibaba" + sl.RST, rows[1])  # the current plan is bold
+
+    def test_token_plan_key_row_and_current_bold(self):
+        state = {"plans": {"alibaba-token-plan": {"1mo": {"utilization": 0.27, "reset": NOW + 20 * 86400}}}}
+        rows = sl.build_rows([], "qwen4-max-cloud-alibaba", "Qwen4 (Alibaba)", "", True, False, None, state, NOW)
+        plain = [sl.re.sub(r"\x1b\[\d+m", "", r) for r in rows]
+        self.assertTrue(plain[1].startswith("Alibaba Token Plan "))
+        self.assertIn("1mo pace 27/", plain[1])
+        self.assertIn(sl.BLD + "Alibaba Token Plan" + sl.RST, rows[1])
+
+    def test_both_alibaba_keys_show_only_token_plan(self):
+        state = {"plans": {
+            "alibaba-token-plan": {"1mo": {"utilization": 0.27, "reset": NOW + 20 * 86400}},
+            "alibaba": {"1mo": {"utilization": 0.9, "reset": NOW + 20 * 86400}},
+        }}
+        rows = sl.build_rows([], "qwen4-max-cloud-alibaba", "Qwen4 (Alibaba)", "", True, False, None, state, NOW)
+        self.assertEqual(len(rows), 2)
+        plain = [sl.re.sub(r"\x1b\[\d+m", "", r) for r in rows]
+        self.assertIn("Alibaba Token Plan", plain[1])
+        self.assertNotIn("Alibaba 1mo", "\n".join(plain))
+
+    def test_legacy_key_still_works_without_token_plan(self):
+        state = {"plans": {"alibaba": {"1mo": {"utilization": 0.27, "reset": NOW + 20 * 86400}}}}
+        rows = sl.build_rows([], "", "", "", False, False, None, state, NOW)
+        plain = [sl.re.sub(r"\x1b\[\d+m", "", r) for r in rows]
+        self.assertTrue(plain[0].startswith("Alibaba "))
+
+
+class AlibabaFree(unittest.TestCase):
+    def test_short_model_id_examples(self):
+        self.assertEqual(sl.short_model_id("kimi-k3.1-pro"), "k3.1pro")
+        self.assertEqual(sl.short_model_id("glm-5.3"), "glm5.3")
+        self.assertEqual(sl.short_model_id("qwen3.8-2.4t-a95b"), "q3.82.4ta95b")
+        self.assertEqual(sl.short_model_id("qwen3.8-max-0902"), "q3.8max")
+        self.assertEqual(sl.short_model_id("deepseek-v4.1-flash-1214"), "ds4.1flash")
+        self.assertEqual(sl.short_model_id("qwen4-35b-a3b"), "q435ba3b")
+
+    def test_free_color_red_when_used_up_after_reset(self):
+        self.assertEqual(sl.free_color(1.0, NOW - 86400, NOW), sl.RED)
+        self.assertEqual(sl.free_color(1.0, NOW + 86400, NOW), sl.RED)
+        self.assertEqual(sl.free_color(0.95, NOW - 86400, NOW), sl.YEL)
+        self.assertEqual(sl.free_color(0.42, NOW - 86400, NOW), sl.GRN)
+
+    def test_model_keyed_parse_in_file_order_skips_bad_children(self):
+        state = {"plans": {"alibaba-free": {
+            "kimi-k3.1-pro": {"utilization": 0.007, "reset": NOW + 86400},
+            "status": "ok",
+            "bad-no-reset": {"utilization": 0.5},
+            "bad-text": {"utilization": "0.5", "reset": NOW + 86400},
+            "glm-5.3": {"utilization": 0.42, "reset": NOW + 2 * 86400},
+        }}}
+        self.assertEqual(sl.state_free_models(state, now=NOW), [
+            ("kimi-k3.1-pro", 0.007, NOW + 86400.0),
+            ("glm-5.3", 0.42, NOW + 2 * 86400.0),
+        ])
+
+    def test_row_text_cells_and_colours(self):
+        state = {"plans": {"alibaba-free": {
+            "kimi-k3.1-pro": {"utilization": 0.007, "reset": NOW + 86400},
+            "qwen3.8-max-0902": {"utilization": 0.42, "reset": NOW + 86400},
+            "glm-5.3": {"utilization": 0.95, "reset": NOW + 86400},
+        }}}
+        rows = sl.build_rows([], "", "", "", False, False, None, state, NOW)
+        self.assertEqual(len(rows), 1)
+        plain = sl.re.sub(r"\x1b\[\d+m", "", rows[0])
+        self.assertTrue(plain.startswith("Alibaba free "))
+        self.assertIn("k3.1pro 1% ", plain)
+        self.assertIn(" · q3.8max 42% ", plain)
+        self.assertIn(" · glm5.3 95% ", plain)
+        self.assertIn(sl.GRN + "1%" + sl.RST, rows[0])
+        self.assertIn(sl.GRN + "42%" + sl.RST, rows[0])
+        self.assertIn(sl.YEL + "95%" + sl.RST, rows[0])
+
+    def test_invalid_child_skipped_in_row(self):
+        state = {"plans": {"alibaba-free": {
+            "status": "ok",
+            "bad": {"utilization": 0.5},
+            "glm-5.3": {"utilization": 0.42, "reset": NOW + 86400},
+        }}}
+        rows = sl.build_rows([], "", "", "", False, False, None, state, NOW)
+        plain = sl.re.sub(r"\x1b\[\d+m", "", rows[0])
+        self.assertNotIn("bad", plain)
+        self.assertEqual(plain, f"Alibaba free glm5.3 42% {sl.fmt('1mo', NOW + 86400)} · ok")
+        self.assertIn(sl.GRN + "ok" + sl.RST, rows[0])
+
+    def test_ordering_after_token_plan_and_before_openrouter(self):
+        state = {"plans": {
+            "alibaba-token-plan": {"1mo": {"utilization": 0.35, "reset": NOW + 21 * 86400}},
+            "alibaba-free": {"glm-5.3": {"utilization": 0.42, "reset": NOW + 3 * 86400}},
+            "openrouter": {"1d": {"utilization": 0.5, "reset": NOW + 12 * 3600}},
+        }}
+        rows = sl.build_rows([], "", "", "", False, False, None, state, NOW)
+        plain = [sl.re.sub(r"\x1b\[\d+m", "", r) for r in rows]
+        self.assertEqual(len(plain), 3)
+        self.assertTrue(plain[0].startswith("Alibaba Token Plan "))
+        self.assertTrue(plain[1].startswith("Alibaba free "))
+        self.assertTrue(plain[2].startswith("OpenRouter "))
+
+    def test_status_only_renders_like_other_status_plans(self):
+        state = {"plans": {"alibaba-free": {"status": "ok"}}}
+        rows = sl.build_rows([], "", "", "", False, False, None, state, NOW)
+        self.assertEqual(rows, ["Alibaba free " + sl.GRN + "ok" + sl.RST])
+
+    def test_expired_used_up_cell_stays_red(self):
+        state = {"plans": {"alibaba-free": {
+            "glm-5.3": {"utilization": 1.0, "reset": NOW - 86400},
+        }}}
+        rows = sl.build_rows([], "", "", "", False, False, None, state, NOW)
+        self.assertIn(sl.RED + "100%" + sl.RST, rows[0])
+
+    def test_stale_file_hides_free_row(self):
+        state = {"updated": NOW - sl.STALE_THRESHOLD_S - 1,
+                 "plans": {"alibaba-free": {"glm-5.3": {"utilization": 0.42, "reset": NOW + 86400}}}}
+        rows = sl.build_rows([], "", "", "", False, False, None, state, NOW)
+        self.assertEqual(rows, [])
+
+    def test_free_plan_with_status_and_models(self):
+        state = {"plans": {"alibaba-free": {
+            "glm-5.3": {"utilization": 0.42, "reset": NOW + 86400},
+            "status": "slow",
+        }}}
+        rows = sl.build_rows([], "", "", "", False, False, None, state, NOW)
+        plain = sl.re.sub(r"\x1b\[\d+m", "", rows[0])
+        self.assertIn("glm5.3 42% ", plain)
+        self.assertTrue(plain.endswith(" · slow"))
 
 
 class BuildRows(unittest.TestCase):

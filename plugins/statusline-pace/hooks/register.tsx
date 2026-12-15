@@ -7,7 +7,7 @@ import type { Kind, Snap, Win } from '../types'
 // v0.4: the head (model, effort, ctx) on its own line, then one aligned row per plan; a plan's status text;
 // the running sub-agents on the last line.
 // Kind order: 5h, 1d, 7d, 1mo.
-// Plan order: claude, fable, go, gofree, zai, alibaba, openrouter, gemini. Claude and per-model weekly limits (Fable) also come from
+// Plan order: claude, fable, go, gofree, zai, alibaba-token-plan, alibaba-free, alibaba, openrouter, gemini. Claude and per-model weekly limits (Fable) also come from
 // the subscription usage endpoint, read with the engine-held credential (the token never reaches the plugin).
 
 const snap = atom({ plugin: 'statusline-pace', key: 'snap' } as const, null, {
@@ -69,7 +69,7 @@ export function labelItems(label: string): [string, string[]] {
 }
 
 // Mirrors statusline.py plan_of: takes the whole /model entry string.
-// Returns 'claude', 'fable', 'go', 'gofree', 'zai', 'alibaba', 'openrouter', 'gemini', or ''.
+// Returns 'claude', 'fable', 'go', 'gofree', 'zai', 'alibaba-token-plan', 'alibaba-free', 'alibaba', 'openrouter', 'gemini', or ''.
 export function planOf(model: string): Plan | '' {
   const s = model.toLowerCase()
   const [, items] = labelItems(model)
@@ -81,6 +81,9 @@ export function planOf(model: string): Plan | '' {
   // openrouter check before claude
   if (s.includes('openrouter') || itemSet.has('OpenRouter')) {
     return 'openrouter'
+  }
+  if (s.includes('alibaba-payg') || s.includes('alibaba-free')) {
+    return 'alibaba-free'
   }
   if (s.includes('alibaba') || itemSet.has('Alibaba')) {
     return 'alibaba'
@@ -113,6 +116,20 @@ export function shortLabel(model: string): string {
   return keep.length > 0 ? `${name} (${keep.join(', ')})` : name
 }
 
+// Mirrors statusline.py short_model_id: lower-case, drop a trailing dated
+// suffix, replace known prefixes, drop remaining '-' and cut to 12 chars.
+export function shortModelId(modelId: string): string {
+  let s = modelId.toLowerCase()
+  s = s.replace(/-\d{4}$/, '')
+  for (const [prefix, rep] of [['qwen', 'q'], ['kimi-k', 'k'], ['deepseek-v', 'ds'], ['glm-', 'glm']] as const) {
+    if (s.startsWith(prefix)) {
+      s = rep + s.slice(prefix.length)
+      break
+    }
+  }
+  return s.replace(/-/g, '').slice(0, 12)
+}
+
 const STALE_THRESHOLD_MS = 21_600_000 // 6 hours
 
 function isStateStale(state: unknown, now: number = Date.now()): boolean {
@@ -123,7 +140,7 @@ function isStateStale(state: unknown, now: number = Date.now()): boolean {
   return now - updated * 1000 > STALE_THRESHOLD_MS
 }
 
-type Plan = 'claude' | 'fable' | 'go' | 'gofree' | 'zai' | 'alibaba' | 'openrouter' | 'gemini'
+type Plan = 'claude' | 'fable' | 'go' | 'gofree' | 'zai' | 'alibaba-token-plan' | 'alibaba-free' | 'alibaba' | 'openrouter' | 'gemini'
 
 // Mirrors statusline.py state_plan: plans.<plan> of the state file ({} when
 // absent), `subscription` for the Claude fallback. Stale file (updated > 6h
@@ -153,6 +170,24 @@ export function stateStatus(state: unknown, plan: Plan, now: number = Date.now()
   const v = statePlan(state, plan, now).status
   // eslint-disable-next-line no-control-regex
   return typeof v === 'string' ? v.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 40) : ''
+}
+
+// Mirrors statusline.py state_free_models: the model-keyed children of
+// plans.alibaba-free in file order. Skips `status` and children without
+// numeric utilization/reset. Stale file (updated > 6h ago) = no data.
+export function stateFreeModels(state: unknown, now: number = Date.now()): [string, number, number][] {
+  const src = statePlan(state, 'alibaba-free', now)
+  const out: [string, number, number][] = []
+  for (const [name, x] of Object.entries(src)) {
+    if (name === 'status' || typeof x !== 'object' || x === null) continue
+    const xObj = x as Record<string, unknown>
+    const u = xObj.utilization
+    const r = xObj.reset
+    if (typeof u !== 'number' || typeof r !== 'number') continue
+    if (!Number.isFinite(u) || !Number.isFinite(r)) continue
+    out.push([name, u, r])
+  }
+  return out
 }
 
 function extractWins(src: Record<string, unknown>): Win[] {
@@ -202,8 +237,8 @@ export function oneWin(win: Win, now: number): { text: string; color?: string } 
 
 type Part = { text: string; color?: string; dim?: boolean; bold?: boolean }
 
-const PLAN_NAME = { claude: 'Claude', fable: 'Fable', go: 'Go', gofree: 'Go Free', zai: 'z.ai', alibaba: 'Alibaba', openrouter: 'OpenRouter', gemini: 'Gemini' } as const
-const PLAN_ORDER = ['claude', 'fable', 'go', 'gofree', 'zai', 'alibaba', 'openrouter', 'gemini'] as const
+const PLAN_NAME = { claude: 'Claude', fable: 'Fable', go: 'Go', gofree: 'Go Free', zai: 'z.ai', 'alibaba-token-plan': 'Alibaba Token Plan', 'alibaba-free': 'Alibaba free', alibaba: 'Alibaba', openrouter: 'OpenRouter', gemini: 'Gemini' } as const
+const PLAN_ORDER = ['claude', 'fable', 'go', 'gofree', 'zai', 'alibaba-token-plan', 'alibaba-free', 'alibaba', 'openrouter', 'gemini'] as const
 const KIND_ORDER: Kind[] = ['5h', '1d', '7d', '1mo']
 
 // The band as aligned rows of parts. Line 1 is the head (`<model> <effort>
@@ -224,13 +259,16 @@ export function bandRows(
 ): Part[][] {
   const current = planOf(model)
   const engine = s?.windows ?? []
+  const tokenPresent = Object.keys(statePlan(state, 'alibaba-token-plan', now)).length > 0
+  const freeModels = stateFreeModels(state, now)
   const plans = PLAN_ORDER
+    .filter(plan => !(plan === 'alibaba' && tokenPresent))
     .map(plan => ({
       plan,
       wins: plan === 'claude' && engine.length > 0 ? engine : stateWins(state, plan, now),
       status: stateStatus(state, plan, now),
     }))
-    .filter(r => r.wins.length > 0 || r.status !== '')
+    .filter(r => r.wins.length > 0 || r.status !== '' || (r.plan === 'alibaba-free' && freeModels.length > 0))
   const ctx = showContext && s !== null && s.ctx !== null ? ` ctx ${Math.round(s.ctx)}%` : ''
   const short = shortLabel(model)
   const effort = s?.effort ?? ''
@@ -250,10 +288,24 @@ export function bandRows(
   const labelWidth = Math.max(...plans.map(r => PLAN_NAME[r.plan].length))
 
   const rows = plans.map((r, i) => {
+    const isCurrent = r.plan === current || (current === 'alibaba' && (r.plan === 'alibaba' || r.plan === 'alibaba-token-plan'))
     const lead: Part[] = [
-      { text: PLAN_NAME[r.plan], bold: r.plan === current },
+      { text: PLAN_NAME[r.plan], bold: isCurrent },
       { text: ' '.repeat(labelWidth - PLAN_NAME[r.plan].length + 1) },
     ]
+    if (r.plan === 'alibaba-free' && freeModels.length > 0) {
+      const parts: Part[] = [...lead]
+      freeModels.forEach(([id, util, reset], mi) => {
+        if (mi > 0) parts.push({ text: ' · ', dim: true })
+        const color = util >= 1 || exhausted({ kind: '1mo', used: util, resetsAt: reset * 1000 }, now) ? 'error' : util >= 0.9 ? 'warning' : 'success'
+        const pct = Math.floor(util * 100 + 0.5)
+        parts.push({ text: `${shortModelId(id)} ` }, { text: `${pct}%`, color }, { text: ` ${fmt('1mo', reset * 1000)}` })
+      })
+      if (r.status !== '') {
+        parts.push({ text: ' · ', dim: true }, { text: r.status, color: r.status === 'ok' ? 'success' : 'warning' })
+      }
+      return parts
+    }
     const parts: Part[] = [...lead]
     let seen = false
     kinds.forEach((k, ki) => {
