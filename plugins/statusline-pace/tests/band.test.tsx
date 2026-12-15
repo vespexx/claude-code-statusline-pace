@@ -963,6 +963,12 @@ test('planOf: alibaba in id or label returns alibaba', () => {
   expect(planOf('Qwen (Alibaba, Cloud)')).toBe('alibaba')
 })
 
+test('planOf: alibaba-payg and alibaba-free ids map to alibaba-free, before the alibaba rule', () => {
+  expect(planOf('qwen4-35b-a3b-cloud-alibaba-payg')).toBe('alibaba-free')
+  expect(planOf('qwen4-35b-a3b-cloud-alibaba-free')).toBe('alibaba-free')
+  expect(planOf('kimi-k3.1-pro-cloud-alibaba-free (Alibaba)')).toBe('alibaba-free')
+})
+
 test('bandRows: Go Free status row comes directly after Go, bold for a free model', () => {
   const state = { plans: { go: { '5h': { utilization: 0.14, reset: SEC + 3 * 3600 } }, gofree: { status: 'ok' } } }
   const rows = bandRows({ effort: '', windows: [], ctx: null }, 'beam-free-cloud-opencode-go', NOW_TEST, false, false, state)
@@ -993,7 +999,7 @@ test('bandRows: row order is Claude, Fable, Go, Go Free, z.ai, Alibaba Token Pla
 test('shortModelId examples match statusline.py', () => {
   expect(shortModelId('kimi-k3.1-pro')).toBe('k3.1pro')
   expect(shortModelId('glm-5.3')).toBe('glm5.3')
-  expect(shortModelId('qwen3.8-2.4t-a95b')).toBe('q3.82.4ta9')
+  expect(shortModelId('qwen3.8-2.4t-a95b')).toBe('q3.82.4ta95b')
   expect(shortModelId('qwen3.8-max-0902')).toBe('q3.8max')
   expect(shortModelId('deepseek-v4.1-flash-1214')).toBe('ds4.1flash')
   expect(shortModelId('qwen4-35b-a3b')).toBe('q435ba3b')
@@ -1035,6 +1041,16 @@ test('bandRows: alibaba free row text, colours and status', () => {
   expect(free.find(p => p.text === '1%')!.color).toBe('success')
   expect(free.find(p => p.text === '42%')!.color).toBe('success')
   expect(free.find(p => p.text === '95%')!.color).toBe('warning')
+})
+
+test('bandRows: a used-up alibaba free cell stays red after its reset', () => {
+  const state = { plans: { 'alibaba-free': {
+    'glm-5.3': { utilization: 1, reset: SEC - 86400 },
+  } } }
+  const rows = bandRows({ effort: '', windows: [], ctx: null }, 'qwen4-35b-a3b-cloud-alibaba-free', NOW_TEST, false, false, state)
+  expect(rows.length).toBe(1)
+  expect(rows[0]!.find(p => p.text === '100%')!.color).toBe('error')
+  expect(rows[0]!.find(p => p.text === 'Alibaba free')!.bold).toBe(true)
 })
 
 test('bandRows: both alibaba keys show only alibaba-token-plan', () => {

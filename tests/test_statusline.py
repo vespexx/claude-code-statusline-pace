@@ -150,6 +150,10 @@ class Plans(unittest.TestCase):
         self.assertEqual(sl.plan_of("qwen3.8-max-cloud-alibaba-direct", ""), "alibaba")
         self.assertEqual(sl.plan_of("", "Qwen4 (Alibaba)"), "alibaba")
         self.assertEqual(sl.plan_of("", "Qwen (Alibaba, Cloud)"), "alibaba")
+        # alibaba free models (checked before the generic alibaba rule)
+        self.assertEqual(sl.plan_of("qwen4-35b-a3b-cloud-alibaba-payg", ""), "alibaba-free")
+        self.assertEqual(sl.plan_of("qwen4-35b-a3b-cloud-alibaba-free", ""), "alibaba-free")
+        self.assertEqual(sl.plan_of("kimi-k3.1-pro-cloud-alibaba-free", "Kimi (Alibaba)"), "alibaba-free")
 
     def test_short_label(self):
         self.assertEqual(sl.short_label(GO_LABEL), "GLM5.3flash (Go Plus, ≈360M вых.ток/мес)")
@@ -249,10 +253,16 @@ class AlibabaFree(unittest.TestCase):
     def test_short_model_id_examples(self):
         self.assertEqual(sl.short_model_id("kimi-k3.1-pro"), "k3.1pro")
         self.assertEqual(sl.short_model_id("glm-5.3"), "glm5.3")
-        self.assertEqual(sl.short_model_id("qwen3.8-2.4t-a95b"), "q3.82.4ta9")
+        self.assertEqual(sl.short_model_id("qwen3.8-2.4t-a95b"), "q3.82.4ta95b")
         self.assertEqual(sl.short_model_id("qwen3.8-max-0902"), "q3.8max")
         self.assertEqual(sl.short_model_id("deepseek-v4.1-flash-1214"), "ds4.1flash")
         self.assertEqual(sl.short_model_id("qwen4-35b-a3b"), "q435ba3b")
+
+    def test_free_color_red_when_used_up_after_reset(self):
+        self.assertEqual(sl.free_color(1.0, NOW - 86400, NOW), sl.RED)
+        self.assertEqual(sl.free_color(1.0, NOW + 86400, NOW), sl.RED)
+        self.assertEqual(sl.free_color(0.95, NOW - 86400, NOW), sl.YEL)
+        self.assertEqual(sl.free_color(0.42, NOW - 86400, NOW), sl.GRN)
 
     def test_model_keyed_parse_in_file_order_skips_bad_children(self):
         state = {"plans": {"alibaba-free": {
@@ -313,6 +323,13 @@ class AlibabaFree(unittest.TestCase):
         state = {"plans": {"alibaba-free": {"status": "ok"}}}
         rows = sl.build_rows([], "", "", "", False, False, None, state, NOW)
         self.assertEqual(rows, ["Alibaba free " + sl.GRN + "ok" + sl.RST])
+
+    def test_expired_used_up_cell_stays_red(self):
+        state = {"plans": {"alibaba-free": {
+            "glm-5.3": {"utilization": 1.0, "reset": NOW - 86400},
+        }}}
+        rows = sl.build_rows([], "", "", "", False, False, None, state, NOW)
+        self.assertIn(sl.RED + "100%" + sl.RST, rows[0])
 
     def test_stale_file_hides_free_row(self):
         state = {"updated": NOW - sl.STALE_THRESHOLD_S - 1,

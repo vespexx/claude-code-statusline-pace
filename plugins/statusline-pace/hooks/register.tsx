@@ -69,7 +69,7 @@ export function labelItems(label: string): [string, string[]] {
 }
 
 // Mirrors statusline.py plan_of: takes the whole /model entry string.
-// Returns 'claude', 'fable', 'go', 'gofree', 'zai', 'alibaba', 'openrouter', 'gemini', or ''.
+// Returns 'claude', 'fable', 'go', 'gofree', 'zai', 'alibaba-token-plan', 'alibaba-free', 'alibaba', 'openrouter', 'gemini', or ''.
 export function planOf(model: string): Plan | '' {
   const s = model.toLowerCase()
   const [, items] = labelItems(model)
@@ -81,6 +81,9 @@ export function planOf(model: string): Plan | '' {
   // openrouter check before claude
   if (s.includes('openrouter') || itemSet.has('OpenRouter')) {
     return 'openrouter'
+  }
+  if (s.includes('alibaba-payg') || s.includes('alibaba-free')) {
+    return 'alibaba-free'
   }
   if (s.includes('alibaba') || itemSet.has('Alibaba')) {
     return 'alibaba'
@@ -114,7 +117,7 @@ export function shortLabel(model: string): string {
 }
 
 // Mirrors statusline.py short_model_id: lower-case, drop a trailing dated
-// suffix, replace known prefixes, drop remaining '-' and cut to 10 chars.
+// suffix, replace known prefixes, drop remaining '-' and cut to 12 chars.
 export function shortModelId(modelId: string): string {
   let s = modelId.toLowerCase()
   s = s.replace(/-\d{4}$/, '')
@@ -124,7 +127,7 @@ export function shortModelId(modelId: string): string {
       break
     }
   }
-  return s.replace(/-/g, '').slice(0, 10)
+  return s.replace(/-/g, '').slice(0, 12)
 }
 
 const STALE_THRESHOLD_MS = 21_600_000 // 6 hours
@@ -294,7 +297,7 @@ export function bandRows(
       const parts: Part[] = [...lead]
       freeModels.forEach(([id, util, reset], mi) => {
         if (mi > 0) parts.push({ text: ' · ', dim: true })
-        const color = exhausted({ kind: '1mo', used: util, resetsAt: reset * 1000 }, now) ? 'error' : util >= 0.9 ? 'warning' : 'success'
+        const color = util >= 1 || exhausted({ kind: '1mo', used: util, resetsAt: reset * 1000 }, now) ? 'error' : util >= 0.9 ? 'warning' : 'success'
         const pct = Math.floor(util * 100 + 0.5)
         parts.push({ text: `${shortModelId(id)} ` }, { text: `${pct}%`, color }, { text: ` ${fmt('1mo', reset * 1000)}` })
       })

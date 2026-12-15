@@ -1,4 +1,5 @@
 Split the Alibaba Token Plan key and add an `Alibaba free` row. The Alibaba Token Plan is now written as `plans.alibaba-token-plan` (label `Alibaba Token Plan`); the legacy key `plans.alibaba` (label `Alibaba`) still works, and when both exist only `alibaba-token-plan` shows. `plans.alibaba-free` is model-keyed: each child is a model id with its own `utilization` and `reset` (expiry date). It renders as one row after the kind-column rows: the padded label, then one cell per model in file order, `<short id> <pct>% <DD.MM>`, joined by ` · `, with the pct coloured green/yellow/red and no pace or ETA. A status-only `alibaba-free` plan still gets a row like other status-only plans. Same rules in the status-line script and the plugin.
+A model id that contains `alibaba-payg` or `alibaba-free` maps to the `alibaba-free` plan (checked before `alibaba`), so the selected free model bolds the `Alibaba free` row. A 100%-used free cell stays red after its expiry date: an expired free bucket is gone, not renewed. The short id is cut to 12 characters, so size suffixes stay (`qwen3.8-2.4t-a95b` → `q3.82.4ta95b`).
 
 ---
 

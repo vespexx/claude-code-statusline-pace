@@ -298,11 +298,15 @@ The shape:
 - **`alibaba-free` is model-keyed:** each child key is a model id, not a window kind. Each child has `utilization`
   (0..1) and `reset` (epoch seconds, its expiry date). The row has one cell per model in file order:
   `<short id> <pct>% <DD.MM>`, joined by ` · `; `pct` is `round(utilization * 100)`, coloured green/yellow/red
-  (≥ 90% yellow, ≥ 100% red). There is no pace or ETA because the window length is unknown. Children without numeric
+  (≥ 90% yellow, ≥ 100% red). A 100%-used cell stays red after its expiry date: an expired free bucket is gone, not
+  renewed. There is no pace or ETA because the window length is unknown. Children without numeric
   `utilization` and `reset`, and a child named `status`, are skipped; the plan's own `status` still works (a plan with
   only `{"status": "..."}` gets a row like the other status-only plans). The short id is lower-case, drops a trailing
   dated suffix `-NNNN`, replaces the prefixes `qwen` → `q`, `kimi-k` → `k`, `deepseek-v` → `ds`, `glm-` → `glm`,
-  removes the remaining `-` and cuts the result to 10 characters (`kimi-k3.1-pro` → `k3.1pro`).
+  removes the remaining `-` and cuts the result to 12 characters (`qwen3.8-2.4t-a95b` → `q3.82.4ta95b`).
+  The numbers come from the provider console; a model can still refuse a request (for example HTTP 403 for a drained
+  quota) while the console shows quota left.
+  Install order: the exporter that writes `alibaba-token-plan` needs this version; an older renderer ignores the new key.
 - What a window measures is up to the writer. An example: OpenRouter `1d` = free-model requests used
   today / the daily request limit (resets 00:00 UTC) and `7d` = USD spent / the key's weekly budget. Gemini's free tier
   has no usage API, so a router can write only a status (`ok`, or `slow <model> till HH:MM` while a Gemini model
@@ -314,7 +318,8 @@ The shape:
 - Claude's windows come from the engine (stdin `rate_limits` for the status line); the file's `plans.claude` (or the
   old router shape `{"subscription": {"5h": ..., "7d": ...}}`) is only the fallback before the first answer.
 - The bold plan (the plan behind the selected model) is found by name, in this order: `fable` (before `claude`),
-  `openrouter` (before `claude`), `alibaba` (bold on the `Alibaba Token Plan` or legacy `Alibaba` row), `gemini` (after `openrouter`, so a Gemini model through OpenRouter counts as
+  `openrouter` (before `claude`), `alibaba-free` (id contains `alibaba-payg` or `alibaba-free`, before `alibaba`),
+  `alibaba` (bold on the `Alibaba Token Plan` or legacy `Alibaba` row), `gemini` (after `openrouter`, so a Gemini model through OpenRouter counts as
   OpenRouter), `gofree` (`beam-free`, `iceman-contributor-free`; checked before `go`), `go` (`opencode-go`, label
   `Go` / `Go Plus`), `zai` (`zai` in the id, or a label item starting with `z.ai`; before `claude`), then `claude`
   (`claude`, `opus`, `sonnet`, `haiku`, or label `subscription`). The first match wins.

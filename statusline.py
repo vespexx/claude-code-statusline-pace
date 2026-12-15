@@ -30,7 +30,8 @@ The Alibaba free row has one cell per model id: `<short id> <pct>% <DD.MM>` join
 Claude windows from engine `rate_limits` on stdin (5h/7d), fallback to state file `plans.claude` or old `subscription`.
 All other plans only from state file `plans.<plan>`.
 plan_of: 'fable' when id/label contains "fable" (before claude check), 'openrouter' when contains "openrouter" (before claude),
-'alibaba' when contains "alibaba", 'gemini' when contains "gemini" (after openrouter: a Gemini model through OpenRouter counts as OpenRouter),
+'alibaba-free' when id contains "alibaba-payg" or "alibaba-free" (before alibaba), 'alibaba' when contains "alibaba",
+'gemini' when contains "gemini" (after openrouter: a Gemini model through OpenRouter counts as OpenRouter),
 'gofree' when contains "beam-free" or "iceman-contributor-free" (before go: "beam-free-cloud-opencode-go" contains "opencode-go").
 Go Free (the free models of OpenCode Go) and Gemini have no usage API: their rows carry only a status text.
 Kind order: 5h, 1d, 7d, 1mo. 1d length 86400s, format HH:MM like 5h. Off-pace rule for 1d = long-window rule.
@@ -201,19 +202,20 @@ def state_free_models(state, plan="alibaba-free", now=None):
 
 def short_model_id(model_id):
     """Short model id for the Alibaba free row: lower-case, drop a trailing dated suffix, replace known prefixes, drop
-    remaining '-' and cut to 10 characters."""
+    remaining '-' and cut to 12 characters."""
     s = str(model_id).lower()
     s = re.sub(r"-\d{4}$", "", s)
     for prefix, rep in (("qwen", "q"), ("kimi-k", "k"), ("deepseek-v", "ds"), ("glm-", "glm")):
         if s.startswith(prefix):
             s = rep + s[len(prefix):]
             break
-    return s.replace("-", "")[:10]
+    return s.replace("-", "")[:12]
 
 
 def free_color(util, reset, now):
-    """Colour of an Alibaba free pct: red when exhausted, yellow at >= 90%, else green (the long-window thresholds)."""
-    if exhausted(util, reset, now):
+    """Colour of an Alibaba free pct: red when used up (also past its reset: an expired free bucket is gone, not
+    renewed), yellow at >= 90%, else green (the long-window thresholds)."""
+    if exhausted(util, reset, now) or (math.isfinite(util) and util >= 1):
         return RED
     return YEL if util >= 0.9 else GRN
 
@@ -231,7 +233,7 @@ def label_items(label):
 
 
 def plan_of(model_id, label):
-    """`claude`, `fable`, `go`, `gofree`, `zai`, `alibaba`, `openrouter`, `gemini` or "" (no plan with windows) for the model, by its id and its /model label."""
+    """`claude`, `fable`, `go`, `gofree`, `zai`, `alibaba-token-plan`, `alibaba-free`, `alibaba`, `openrouter`, `gemini` or "" for the model, by its id and its /model label."""
     s = (model_id + " " + label).lower()
     items = set(label_items(label)[1])
     # fable check before claude
@@ -240,6 +242,8 @@ def plan_of(model_id, label):
     # openrouter check before claude
     if "openrouter" in s or "OpenRouter" in items:
         return "openrouter"
+    if "alibaba-payg" in s or "alibaba-free" in s:
+        return "alibaba-free"
     if "alibaba" in s or "Alibaba" in items:
         return "alibaba"
     if "gemini" in s:
